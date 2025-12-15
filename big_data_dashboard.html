@@ -1,0 +1,741 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Big Data Dashboard</title>
+
+  <!-- Google Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
+
+  <!-- Bootstrap 5 -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+  <style>
+    :root{
+      --bg: #0b1220;
+      --panel: #0f1b33;
+      --panel-2: #0b172d;
+      --text: #e8edf7;
+      --muted: rgba(232,237,247,.70);
+      --border: rgba(232,237,247,.12);
+      --accent: #6ea8fe;
+    }
+
+    html, body { height: 100%; }
+    body{
+      font-family: "Poppins", system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      background: radial-gradient(1200px 600px at 20% -10%, rgba(110,168,254,.20), transparent 60%),
+                  radial-gradient(1000px 500px at 90% 0%, rgba(34,197,94,.10), transparent 55%),
+                  var(--bg);
+      color: var(--text);
+    }
+
+    .app-container { max-width: 1200px; }
+
+    .glass{
+      background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.03));
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      box-shadow: 0 12px 30px rgba(0,0,0,.30);
+      backdrop-filter: blur(8px);
+    }
+
+    .muted{ color: var(--muted); }
+
+    .kpi-title{
+      font-size: .85rem;
+      letter-spacing: .02em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .kpi-value{
+      font-size: 1.55rem;
+      font-weight: 700;
+      line-height: 1.15;
+    }
+    .kpi-sub{
+      font-size: .85rem;
+      color: var(--muted);
+    }
+
+    .section-title{
+      font-weight: 700;
+      font-size: 1.05rem;
+    }
+
+    .chart-wrap{
+      position: relative;
+      min-height: 310px;
+    }
+
+    .table-wrap{
+      max-height: 420px;
+      overflow: auto;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+    table.table{
+      margin-bottom: 0;
+      color: var(--text);
+    }
+    .table thead th{
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      background: rgba(15,27,51,.98);
+      border-bottom: 1px solid var(--border) !important;
+      color: var(--muted);
+      font-weight: 600;
+      font-size: .85rem;
+    }
+    .table tbody td{
+      border-color: rgba(232,237,247,.08) !important;
+      vertical-align: top;
+      font-size: .92rem;
+    }
+    .table tbody tr:hover{ background: rgba(110,168,254,.06); }
+
+    .form-control, .form-select{
+      background: rgba(255,255,255,.05);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .form-control:focus, .form-select:focus{
+      background: rgba(255,255,255,.06);
+      color: var(--text);
+      border-color: rgba(110,168,254,.55);
+      box-shadow: 0 0 0 .25rem rgba(110,168,254,.18);
+    }
+    .form-control::placeholder{ color: rgba(232,237,247,.45); }
+
+    .btn-soft{
+      background: rgba(110,168,254,.14);
+      border: 1px solid rgba(110,168,254,.30);
+      color: var(--text);
+    }
+    .btn-soft:hover{
+      background: rgba(110,168,254,.22);
+      border-color: rgba(110,168,254,.45);
+      color: var(--text);
+    }
+
+    /* Loading overlay */
+    #loadingOverlay{
+      position: fixed;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0,0,0,.45);
+      z-index: 1055;
+    }
+
+    .badge-soft{
+      background: rgba(255,255,255,.08);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    @media (max-width: 576px){
+      .kpi-value{ font-size: 1.35rem; }
+    }
+  </style>
+</head>
+
+<body>
+  <!-- Loading overlay -->
+  <div id="loadingOverlay">
+    <div class="glass p-4 text-center">
+      <div class="spinner-border" role="status" aria-label="Memuat"></div>
+      <div class="mt-3 fw-semibold">Memuat...</div>
+      <div class="muted small">Mengambil & memproses data CSV</div>
+    </div>
+  </div>
+
+  <main class="container py-4 app-container">
+    <!-- Header -->
+    <header class="glass p-4 mb-4">
+      <div class="d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between gap-3">
+        <div>
+          <h1 class="mb-1 fw-bold">Dashboard Netflix</h1>
+          <div class="muted">
+            Visualisasi ringkas dataset Netflix (contoh Big Data) — Bootstrap 5 + Chart.js + Vanilla JS.
+          </div>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+          <span class="badge badge-soft rounded-pill px-3 py-2">Data: CSV</span>
+          <span class="badge badge-soft rounded-pill px-3 py-2">Charts: Chart.js</span>
+          <span class="badge badge-soft rounded-pill px-3 py-2">Layout: Bootstrap 5</span>
+        </div>
+      </div>
+
+      <hr class="border-0" style="height:1px;background:var(--border);opacity:1;margin:1rem 0 1rem 0;">
+
+      <div class="row g-3 align-items-end">
+        <div class="col-12 col-lg-6">
+          <label for="datasetSelect" class="form-label muted mb-1">Sumber file CSV (folder yang sama dengan HTML)</label>
+          <select id="datasetSelect" class="form-select">
+            <option value="bundle" selected>Bundel (recommended): titles + country + genre + year</option>
+            <option value="titles">netflix_titles_cleaned.csv</option>
+            <option value="country">netflix_by_country.csv</option>
+            <option value="genre">netflix_by_genre.csv</option>
+            <option value="year">netflix_by_year.csv</option>
+            <option value="rating">netflix_by_rating.csv</option>
+            <option value="overview">netflix_overview.csv</option>
+          </select>
+          <div class="muted small mt-2">
+            Catatan: jika dibuka via <code>file://</code>, browser sering memblok <code>fetch()</code>.
+            Jalankan local server (contoh: <code>python -m http.server 8000</code>).
+          </div>
+        </div>
+        <div class="col-12 col-lg-6 d-flex justify-content-lg-end gap-2">
+          <button id="reloadBtn" class="btn btn-soft px-4">
+            Muat Ulang Data
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Error banner -->
+    <div id="errorAlert" class="alert alert-warning d-none" role="alert"></div>
+
+    <!-- KPI row -->
+    <section class="row g-3 mb-4">
+      <div class="col-12 col-md-4">
+        <div class="glass p-3 h-100">
+          <div class="kpi-title">Total record (titles)</div>
+          <div id="kpiTotal" class="kpi-value mt-2">—</div>
+          <div class="kpi-sub mt-1">Jumlah baris pada <span class="fw-semibold">netflix_titles_cleaned.csv</span></div>
+        </div>
+      </div>
+      <div class="col-12 col-md-4">
+        <div class="glass p-3 h-100">
+          <div class="kpi-title">Sum duration_value</div>
+          <div id="kpiSum" class="kpi-value mt-2">—</div>
+          <div class="kpi-sub mt-1">Total durasi (nilai numerik) dari kolom <span class="fw-semibold">duration_value</span></div>
+        </div>
+      </div>
+      <div class="col-12 col-md-4">
+        <div class="glass p-3 h-100">
+          <div class="kpi-title">Avg cast_count</div>
+          <div id="kpiAvg" class="kpi-value mt-2">—</div>
+          <div class="kpi-sub mt-1">Rata-rata jumlah aktor per judul (<span class="fw-semibold">cast_count</span>)</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Charts -->
+    <section class="row g-3 mb-4">
+      <div class="col-12 col-lg-6">
+        <div class="glass p-3 h-100">
+          <div class="d-flex align-items-center justify-content-between mb-2">
+            <div class="section-title">Chart 1 — Top Countries (Bar)</div>
+            <div class="muted small">Country vs Content Count</div>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="barChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-12 col-lg-6">
+        <div class="glass p-3 h-100">
+          <div class="d-flex align-items-center justify-content-between mb-2">
+            <div class="section-title">Chart 2 — Genre Distribution (Doughnut)</div>
+            <div class="muted small">Genre</div>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="doughnutChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-12">
+        <div class="glass p-3">
+          <div class="d-flex align-items-center justify-content-between mb-2">
+            <div class="section-title">Chart 3 — Trend by Year (Line)</div>
+            <div class="muted small">Year vs Content Count</div>
+          </div>
+          <div class="chart-wrap" style="min-height: 320px;">
+            <canvas id="lineChart"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Data table -->
+    <section class="glass p-3">
+      <div class="d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between gap-3 mb-2">
+        <div>
+          <div class="section-title">Raw Data Table</div>
+          <div class="muted small">Tabel ini berasal dari <span class="fw-semibold">netflix_titles_cleaned.csv</span> (dengan pencarian & pagination).</div>
+        </div>
+
+        <div class="d-flex flex-wrap gap-2">
+          <input id="searchInput" class="form-control" style="min-width: 260px;" placeholder="Cari title / country / genre..." />
+          <select id="pageSizeSelect" class="form-select" style="width: 160px;">
+            <option value="10">10 / halaman</option>
+            <option value="25" selected>25 / halaman</option>
+            <option value="50">50 / halaman</option>
+            <option value="100">100 / halaman</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="table table-sm table-hover align-middle">
+          <thead>
+            <tr id="tableHeadRow"></tr>
+          </thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+
+      <div class="d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between mt-3 gap-2">
+        <div class="muted small" id="tableMeta">—</div>
+        <div class="btn-group" role="group" aria-label="Pagination">
+          <button id="prevBtn" class="btn btn-soft btn-sm">Prev</button>
+          <button id="nextBtn" class="btn btn-soft btn-sm">Next</button>
+        </div>
+      </div>
+    </section>
+
+    <footer class="text-center muted small mt-4">
+      Dibuat sebagai HTML file tunggal (Bootstrap 5 + Chart.js + Vanilla JS).
+    </footer>
+  </main>
+
+  <script>
+    /**
+     * Security note:
+     * Jangan menaruh API key sensitif di client-side HTML/JS, karena akan terlihat publik.
+     * Jika Anda butuh mengakses API (contoh: Google API), gunakan backend/proxy.
+     * Contoh pola aman: fetch('/api/proxy?resource=...') dari server Anda.
+     */
+
+    // ---------- Small utilities ----------
+    const $ = (sel) => document.querySelector(sel);
+
+    function showLoading(on){
+      $('#loadingOverlay').style.display = on ? 'flex' : 'none';
+    }
+
+    function showError(message){
+      const el = $('#errorAlert');
+      el.textContent = message;
+      el.classList.remove('d-none');
+    }
+
+    function clearError(){
+      $('#errorAlert').classList.add('d-none');
+      $('#errorAlert').textContent = '';
+    }
+
+    function formatNumber(n, digits = 0){
+      if (n === null || n === undefined || Number.isNaN(n)) return '—';
+      return new Intl.NumberFormat('id-ID', { maximumFractionDigits: digits, minimumFractionDigits: digits }).format(n);
+    }
+
+    // ---------- CSV parsing (no external library) ----------
+    function splitCSVLine(line){
+      const out = [];
+      let cur = '';
+      let inQuotes = false;
+
+      for (let i = 0; i < line.length; i++){
+        const ch = line[i];
+
+        if (ch === '"'){
+          // Escaped quotes
+          if (inQuotes && line[i+1] === '"'){
+            cur += '"';
+            i++;
+          } else {
+            inQuotes = !inQuotes;
+          }
+        } else if (ch === ',' && !inQuotes){
+          out.push(cur);
+          cur = '';
+        } else {
+          cur += ch;
+        }
+      }
+      out.push(cur);
+      return out;
+    }
+
+    function parseCSV(text){
+      const lines = text.replace(/\uFEFF/g, '').split(/\r\n|\n|\r/).filter(l => l.trim().length > 0);
+      if (lines.length === 0) return [];
+
+      const headers = splitCSVLine(lines[0]).map(h => h.trim());
+      const rows = [];
+
+      for (let i = 1; i < lines.length; i++){
+        const cols = splitCSVLine(lines[i]);
+        const obj = {};
+        for (let j = 0; j < headers.length; j++){
+          const key = headers[j];
+          obj[key] = (cols[j] ?? '').trim();
+        }
+        rows.push(obj);
+      }
+      return rows;
+    }
+
+    async function fetchCSV(path){
+      const res = await fetch(path, { cache: 'no-store' });
+      if (!res.ok) throw new Error(`Gagal fetch ${path} (${res.status})`);
+      const text = await res.text();
+      return parseCSV(text);
+    }
+
+    // ---------- Global state ----------
+    let barChart, doughnutChart, lineChart;
+    let titles = [];
+    let filteredTitles = [];
+    let page = 1;
+
+    const tableColumns = [
+      { key: 'show_id', label: 'ID' },
+      { key: 'type', label: 'Type' },
+      { key: 'title', label: 'Title' },
+      { key: 'release_year', label: 'Release Year' },
+      { key: 'rating', label: 'Rating' },
+      { key: 'duration', label: 'Duration' },
+      { key: 'primary_country', label: 'Primary Country' },
+      { key: 'main_genre', label: 'Main Genre' },
+      { key: 'age_category', label: 'Age Category' },
+    ];
+
+    function destroyChart(chart){
+      if (chart) chart.destroy();
+      return null;
+    }
+
+    function makeBaseChartOptions(){
+      // Keep colors default (Chart.js palette), as requested.
+      return {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { labels: { color: '#e8edf7' } },
+          title: { display: false }
+        },
+        scales: {
+          x: { ticks: { color: 'rgba(232,237,247,.75)' }, grid: { color: 'rgba(232,237,247,.10)' } },
+          y: { ticks: { color: 'rgba(232,237,247,.75)' }, grid: { color: 'rgba(232,237,247,.10)' } }
+        }
+      };
+    }
+
+    // ---------- KPI ----------
+    function computeKPIFromTitles(titlesRows){
+      const total = titlesRows.length;
+
+      // Sum duration_value (numeric)
+      let sumDuration = 0;
+      let sumCast = 0;
+      let castCount = 0;
+
+      for (const r of titlesRows){
+        const d = Number(r.duration_value);
+        if (!Number.isNaN(d)) sumDuration += d;
+
+        const c = Number(r.cast_count);
+        if (!Number.isNaN(c)){
+          sumCast += c;
+          castCount += 1;
+        }
+      }
+
+      const avgCast = castCount ? (sumCast / castCount) : NaN;
+
+      $('#kpiTotal').textContent = formatNumber(total);
+      $('#kpiSum').textContent = formatNumber(sumDuration);
+      $('#kpiAvg').textContent = formatNumber(avgCast, 2);
+    }
+
+    // ---------- Charts ----------
+    function renderBarTopCountries(countryRows){
+      // Expect: Country, Content Count
+      const sorted = [...countryRows]
+        .map(r => ({ label: r['Country'], value: Number(r['Content Count']) }))
+        .filter(r => r.label && !Number.isNaN(r.value))
+        .sort((a,b) => b.value - a.value)
+        .slice(0, 12);
+
+      const labels = sorted.map(x => x.label);
+      const values = sorted.map(x => x.value);
+
+      barChart = destroyChart(barChart);
+      barChart = new Chart($('#barChart'), {
+        type: 'bar',
+        data: { labels, datasets: [{ label: 'Content Count', data: values }] },
+        options: makeBaseChartOptions()
+      });
+    }
+
+    function renderDoughnutGenres(genreRows){
+      // Expect: Genre, Content Count
+      const mapped = genreRows
+        .map(r => ({ label: r['Genre'], value: Number(r['Content Count']) }))
+        .filter(r => r.label && !Number.isNaN(r.value))
+        .sort((a,b) => b.value - a.value);
+
+      const topN = 8;
+      const top = mapped.slice(0, topN);
+      const rest = mapped.slice(topN);
+
+      const others = rest.reduce((acc, cur) => acc + cur.value, 0);
+      if (others > 0) top.push({ label: 'Others', value: others });
+
+      const labels = top.map(x => x.label);
+      const values = top.map(x => x.value);
+
+      doughnutChart = destroyChart(doughnutChart);
+      doughnutChart = new Chart($('#doughnutChart'), {
+        type: 'doughnut',
+        data: { labels, datasets: [{ data: values }] },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'bottom', labels: { color: '#e8edf7' } }
+          }
+        }
+      });
+    }
+
+    function renderLineYearTrend(yearRows){
+      // Expect: Year, Content Count
+      const mapped = yearRows
+        .map(r => ({ year: Number(r['Year']), value: Number(r['Content Count']) }))
+        .filter(r => !Number.isNaN(r.year) && !Number.isNaN(r.value))
+        .sort((a,b) => a.year - b.year);
+
+      const labels = mapped.map(x => String(x.year));
+      const values = mapped.map(x => x.value);
+
+      lineChart = destroyChart(lineChart);
+      lineChart = new Chart($('#lineChart'), {
+        type: 'line',
+        data: { labels, datasets: [{ label: 'Content Count', data: values, tension: 0.25 }] },
+        options: makeBaseChartOptions()
+      });
+    }
+
+    // ---------- Table ----------
+    function renderTableHead(){
+      const head = $('#tableHeadRow');
+      head.innerHTML = '';
+      for (const col of tableColumns){
+        const th = document.createElement('th');
+        th.textContent = col.label;
+        head.appendChild(th);
+      }
+    }
+
+    function applyFilter(){
+      const q = ($('#searchInput').value || '').trim().toLowerCase();
+      if (!q){
+        filteredTitles = titles;
+      } else {
+        filteredTitles = titles.filter(r => {
+          const hay = [
+            r.title, r.country, r.primary_country, r.main_genre, r.sub_genre1, r.sub_genre2
+          ].filter(Boolean).join(' ').toLowerCase();
+          return hay.includes(q);
+        });
+      }
+      page = 1;
+      renderTablePage();
+    }
+
+    function renderTablePage(){
+      const pageSize = Number($('#pageSizeSelect').value) || 25;
+      const total = filteredTitles.length;
+      const totalPages = Math.max(1, Math.ceil(total / pageSize));
+      page = Math.min(Math.max(1, page), totalPages);
+
+      const start = (page - 1) * pageSize;
+      const end = Math.min(total, start + pageSize);
+      const slice = filteredTitles.slice(start, end);
+
+      const tbody = $('#tableBody');
+      tbody.innerHTML = '';
+      const frag = document.createDocumentFragment();
+
+      for (const r of slice){
+        const tr = document.createElement('tr');
+        for (const col of tableColumns){
+          const td = document.createElement('td');
+          const val = r[col.key];
+          td.textContent = (val === undefined || val === null || val === '') ? '—' : String(val);
+          tr.appendChild(td);
+        }
+        frag.appendChild(tr);
+      }
+      tbody.appendChild(frag);
+
+      $('#tableMeta').textContent =
+        `Menampilkan ${formatNumber(start+1)}–${formatNumber(end)} dari ${formatNumber(total)} baris | Halaman ${page} / ${totalPages}`;
+
+      $('#prevBtn').disabled = page <= 1;
+      $('#nextBtn').disabled = page >= totalPages;
+    }
+
+    // ---------- Data loading orchestration ----------
+    async function loadBundle(){
+      // "Bundle" mode uses multiple CSV files (charts + table + KPI)
+      const [titlesRows, countryRows, genreRows, yearRows] = await Promise.all([
+        fetchCSV('netflix_titles_cleaned.csv'),
+        fetchCSV('netflix_by_country.csv'),
+        fetchCSV('netflix_by_genre.csv'),
+        fetchCSV('netflix_by_year.csv'),
+      ]);
+
+      titles = titlesRows;
+      filteredTitles = titlesRows;
+
+      computeKPIFromTitles(titlesRows);
+      renderBarTopCountries(countryRows);
+      renderDoughnutGenres(genreRows);
+      renderLineYearTrend(yearRows);
+
+      renderTablePage();
+    }
+
+    async function loadSingle(which){
+      // Fallback if user selects a single CSV; charts will adapt minimally.
+      const rows = await fetchCSV(which);
+
+      // Basic behavior:
+      // - If it's titles dataset: fill KPI + table; charts try to compute minimal.
+      // - Else: show table from selected CSV, and try to plot one of the charts if schema matches.
+      if (which === 'netflix_titles_cleaned.csv'){
+        titles = rows;
+        filteredTitles = rows;
+        computeKPIFromTitles(rows);
+        renderTablePage();
+        // Charts stay from previous state; user can pick bundle to restore full view.
+        return;
+      }
+
+      // Show selected CSV in table instead of titles
+      titles = rows;
+      filteredTitles = rows;
+
+      // Table columns adapt to available headers (first 10)
+      const headers = Object.keys(rows[0] || {}).slice(0, 10);
+      const dynCols = headers.map(h => ({ key: h, label: h }));
+      tableColumns.splice(0, tableColumns.length, ...dynCols);
+      renderTableHead();
+      applyFilter();
+
+      // Try render charts if known schemas
+      if (rows[0] && rows[0]['Country'] !== undefined && rows[0]['Content Count'] !== undefined){
+        renderBarTopCountries(rows);
+      }
+      if (rows[0] && rows[0]['Genre'] !== undefined && rows[0]['Content Count'] !== undefined){
+        renderDoughnutGenres(rows);
+      }
+      if (rows[0] && rows[0]['Year'] !== undefined && rows[0]['Content Count'] !== undefined){
+        renderLineYearTrend(rows);
+      }
+      if (rows[0] && rows[0]['Age Category'] !== undefined && rows[0]['Content Count'] !== undefined){
+        // If rating distribution chosen, display as doughnut
+        const mapped = rows.map(r => ({ label: r['Age Category'], value: Number(r['Content Count']) }))
+          .filter(x => x.label && !Number.isNaN(x.value));
+        doughnutChart = destroyChart(doughnutChart);
+        doughnutChart = new Chart($('#doughnutChart'), {
+          type: 'pie',
+          data: { labels: mapped.map(x=>x.label), datasets: [{ data: mapped.map(x=>x.value) }] },
+          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { color: '#e8edf7' } } } }
+        });
+      }
+    }
+
+    async function loadDashboard(){
+      clearError();
+      showLoading(true);
+
+      try{
+        // Reset table schema to default for bundle/titles
+        tableColumns.splice(0, tableColumns.length, ...[
+          { key: 'show_id', label: 'ID' },
+          { key: 'type', label: 'Type' },
+          { key: 'title', label: 'Title' },
+          { key: 'release_year', label: 'Release Year' },
+          { key: 'rating', label: 'Rating' },
+          { key: 'duration', label: 'Duration' },
+          { key: 'primary_country', label: 'Primary Country' },
+          { key: 'main_genre', label: 'Main Genre' },
+          { key: 'age_category', label: 'Age Category' },
+        ]);
+        renderTableHead();
+
+        const sel = $('#datasetSelect').value;
+        if (sel === 'bundle'){
+          await loadBundle();
+        } else {
+          const mapping = {
+            titles: 'netflix_titles_cleaned.csv',
+            country: 'netflix_by_country.csv',
+            genre: 'netflix_by_genre.csv',
+            year: 'netflix_by_year.csv',
+            rating: 'netflix_by_rating.csv',
+            overview: 'netflix_overview.csv',
+          };
+          await loadSingle(mapping[sel]);
+        }
+      } catch(err){
+        console.error(err);
+        showError(
+          `Terjadi error saat memuat data. Pastikan file CSV berada di folder yang sama dan dibuka via server. Detail: ${err.message}`
+        );
+      } finally {
+        showLoading(false);
+      }
+    }
+
+    // ---------- Events ----------
+    $('#reloadBtn').addEventListener('click', loadDashboard);
+    $('#datasetSelect').addEventListener('change', loadDashboard);
+
+    $('#searchInput').addEventListener('input', () => {
+      // Debounce ringan
+      window.clearTimeout(window.__qdeb);
+      window.__qdeb = window.setTimeout(applyFilter, 120);
+    });
+
+    $('#pageSizeSelect').addEventListener('change', () => {
+      page = 1;
+      renderTablePage();
+    });
+
+    $('#prevBtn').addEventListener('click', () => {
+      page -= 1;
+      renderTablePage();
+    });
+
+    $('#nextBtn').addEventListener('click', () => {
+      page += 1;
+      renderTablePage();
+    });
+
+    // ---------- Start ----------
+    renderTableHead();
+    loadDashboard();
+  </script>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
